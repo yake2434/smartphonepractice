@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B6B2E">
+<title>手機小老師｜長輩操作練習</title>
+<style>
+:root{
+  --green:#0B6B2E; --green-d:#084d20; --yellow:#FFE066; --cream:#FFF9E5;
+  --ink:#111; --bubble:#DFF5E1;
+}
+[hidden]{display:none!important}
+
+/* ===== 全頁預設：不可選取、不跳出長按選單 ===== */
+*{
+  box-sizing:border-box;
+  -webkit-user-select:none; user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+/* ===== 只有「目標區域」與輸入框可以選取 ===== */
+.selectable, .selectable *, textarea, input{
+  -webkit-user-select:text; user-select:text;
+  -webkit-touch-callout:default;
+}
+
+html,body{
+  margin:0; background:var(--cream); color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:26px; line-height:1.5;
+  -webkit-text-size-adjust:100%;
+  touch-action:manipulation;
+  overscroll-behavior:none;
+}
+#app{max-width:520px; margin:0 auto; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column}
+#top{
+  background:var(--green); color:#fff; padding:12px 18px;
+  display:flex; align-items:center; justify-content:space-between;
+  position:sticky; top:0; z-index:5;
+}
+#brand{font-size:30px; font-weight:800}
+#progress{font-size:26px; font-weight:800; background:#fff; color:var(--green); border-radius:999px; padding:2px 16px}
+#screen{flex:1; padding:16px; display:flex; flex-direction:column; gap:16px; padding-bottom:40px}
+
+.card{background:#fff; border:4px solid var(--green); border-radius:24px; padding:18px 20px}
+.card.center{text-align:center}
+.step{font-size:26px; font-weight:800; color:var(--green)}
+.scenario{font-size:30px; font-weight:700; margin-top:4px}
+h1{font-size:46px; margin:6px 0; line-height:1.25}
+.bigemoji{font-size:84px; line-height:1.1}
+.small{font-size:24px; text-align:center; color:#333; margin:0}
+
+.bubble{
+  position:relative; background:var(--bubble); border:3px solid var(--green);
+  border-radius:22px; padding:18px 20px; font-size:34px; font-weight:800; line-height:1.55;
+}
+mark{background:var(--yellow); color:#000; padding:0 8px; border-radius:8px}
+
+.fieldlabel{font-size:28px; font-weight:800; color:var(--green); margin:0 0 6px 4px}
+.target{
+  display:block; width:100%; font-family:inherit; font-size:36px; line-height:1.7; color:#111;
+  background:#fff; border:4px dashed #111; border-radius:18px; padding:14px 16px; margin:0;
+  resize:none; -webkit-appearance:none; appearance:none; overflow:auto;
+}
+.target:focus{outline:none; border-style:solid; border-color:var(--green)}
+div.target{white-space:pre-wrap}
+.target.pressing{background:var(--yellow); border-style:solid; border-color:var(--green)}
+
+.btn{
+  display:block; width:100%; min-height:84px; border-radius:22px; border:none;
+  font-family:inherit; font-size:34px; font-weight:800; padding:12px 18px; cursor:pointer;
+}
+.btn:active{transform:scale(.98); filter:brightness(.92)}
+.btn-main{background:var(--green); color:#fff}
+.btn-yellow{background:var(--yellow); color:#000; border:4px solid #111}
+.btn-ghost{background:#fff; color:var(--green); border:4px solid var(--green)}
+.btn small{display:block; font-size:22px; font-weight:700}
+.row{display:flex; gap:12px}
+.row .btn{flex:1; font-size:28px}
+.nav{display:flex; gap:12px; margin-top:8px}
+.nav .btn{flex:1; min-height:72px; font-size:28px; background:#fff; color:#111; border:4px solid #111}
+.btn[disabled]{opacity:.3; pointer-events:none}
+
+.feedback{border-radius:20px; padding:16px 20px; font-size:32px; font-weight:800; line-height:1.5}
+.fb-good{background:var(--green); color:#fff}
+.fb-gentle{background:var(--yellow); color:#000; border:4px solid #111}
+.hintbox{background:#fff; border:4px solid #111; border-radius:20px; padding:14px 22px; font-size:30px; font-weight:700}
+.hintbox b{color:var(--green)}
+.hintbox ol{margin:6px 0 0; padding-left:1.3em}
+.hintbox li{margin:6px 0}
+
+.pop{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pop{animation:none}}
+
+.score{font-size:110px; font-weight:900; line-height:1; color:var(--green); text-align:center}
+.score span{font-size:44px}
+.badge{background:var(--yellow); border:4px solid #111; border-radius:24px; font-size:44px; font-weight:900; text-align:center; padding:12px}
+.stars{font-size:56px; text-align:center; letter-spacing:6px}
+
+/* ===== 老師面板（連點上方標題 5 次） ===== */
+#teacher{
+  position:fixed; left:0; right:0; bottom:0; z-index:20; background:#1d1d1d; color:#fff;
+  padding:14px 14px calc(14px + env(safe-area-inset-bottom)); border-radius:20px 20px 0 0;
+  max-height:80vh; overflow:auto; font-size:20px;
+}
+#teacher h3{margin:0 0 8px; font-size:22px}
+#teacher .tgrid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+#teacher button{font-family:inherit; font-size:20px; font-weight:700; min-height:52px; border-radius:12px; border:none; background:#fff; color:#111}
+#teacher button.close{background:var(--yellow)}
+#teacher pre{white-space:pre-wrap; background:#000; color:#9be29b; border-radius:10px; padding:10px; font-size:17px; margin:10px 0 0}
+</style>
+</head>
+<body>
+<noscript>請開啟瀏覽器的 JavaScript 才能使用本練習。</noscript>
+
+<div id="app">
+  <header id="top">
+    <div id="brand">手機小老師</div>
+    <div id="progress" hidden></div>
+  </header>
+  <main id="screen"></main>
+</div>
+
+<!-- 老師面板：連點「手機小老師」標題 5 次開啟 -->
+<aside id="teacher" hidden>
+  <h3>老師面板（長輩不會看到）</h3>
+  <div class="tgrid">
+    <button id="tPrev">⏮ 上一關</button>
+    <button id="tSkip">⏭ 跳過這關</button>
+    <button id="tReplay">🔁 重播語音</button>
+    <button id="tVoice">🔊 聲音：開</button>
+    <button id="tPlat">📱 切換系統</button>
+    <button id="tHome">🏠 回首頁</button>
+  </div>
+  <pre id="tInfo"></pre>
+  <button class="close" id="tClose" style="width:100%;margin-top:10px">關閉</button>
+</aside>
+
+<script>
+(function(){
+'use strict';
+
+/* =========================================================
+   基本工具
+   ========================================================= */
+var $ = function(s, r){ return (r||document).querySelector(s); };
+var screenEl = $('#screen');
+var progressEl = $('#progress');
+
+var ADDRESS = '台中市南區復興路100號';
+var CLINIC  = '王醫師診所 04-8765-4321';
+var NOTICE  = '各位鄉親好：\n本週六中午十二點，\n在活動中心聚餐，\n請準時參加，\n歡迎帶家人一起來。';
+
+// 比對用：去掉空白與常見標點
+function norm(s){ return (s||'').replace(/[\s\u3000，。、,.;；:：!！?？「」『』（）()]/g,''); }
+
+var state = {
+  platform: null,      // 'ios' | 'android'
+  idx: -1,             // 目前關卡（-1=首頁/選系統，LEVELS.length=成績）
+  results: [],
+  cur: null,
+  cleans: [],
+  copiedOk: false,
+  cutOk: false,
+  cutText: '',         // 第 7 關最後一次實際剪下的內容，第 8 關以它為準
+  voiceOn: true
+};
+
+var WORD = {
+  ios:     { copy:'拷貝', cut:'剪下', paste:'貼上', all:'全選' },
+  android: { copy:'複製', cut:'剪下', paste:'貼上', all:'全選' }
+};
+function w(k){ return WORD[state.platform || 'android'][k]; }
+
+/* =========================================================
+   語音（Web Speech API）
+   ========================================================= */
+var voice = null, lastSpoken = '';
+var hasSpeech = ('speechSynthesis' in window) && ('SpeechSynthesisUtterance' in window);
+function pickVoice(){
+  if(!hasSpeech) return;
+  var vs = window.speechSynthesis.getVoices() || [];
+  voice = null;
+  for(var i=0;i<vs.length;i++){ if(/zh[-_]TW/i.test(vs[i].lang)){ voice = vs[i]; break; } }
+  if(!voice){ for(var j=0;j<vs.length;j++){ if(/^zh/i.test(vs[j].lang)){ voice = vs[j]; break; } } }
+}
+if(hasSpeech){
+  pickVoice();
+  try{ window.speechSynthesis.onvoiceschanged = pickVoice; }catch(e){}
+}
+function speak(text){
+  lastSpoken = text;
+  if(!hasSpeech || !state.voiceOn || !text) return;
+  try{
+    window.speechSynthesis.cancel();
+    setTimeout(function(){
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-TW';
+      if(voice) u.voice = voice;
+      u.rate = 0.85; u.pitch = 1; u.volume = 1;
+      window.speechSynthesis.speak(u);
+    }, 60);
+  }catch(e){}
+}
+function stopSpeak(){ if(hasSpeech){ try{ window.speechSynthesis.cancel(); }catch(e){} } }
+
+/* =========================================================
+   背景計時（畫面不顯示；切到別的 App 時自動暫停）
+   ========================================================= */
+var timer = (function(){
+  var acc = 0, t0 = null;
+  function now(){ return performance.now(); }
+  return {
+    start:function(){ acc = 0; t0 = document.hidden ? null : now(); },
+    pause:function(){ if(t0 !== null){ acc += now() - t0; t0 = null; } },
+    resume:function(){ if(t0 === null) t0 = now(); },
+    stop:function(){ this.pause(); var s = acc/1000; acc = 0; return s; }
+  };
+})();
+function levelActive(){ return state.cur && !state.cur.done && state.idx >= 0 && state.idx < LEVELS.length; }
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden) timer.pause();
+  else if(levelActive() && $('#teacher').hidden) timer.resume();
+});
+
+/* =========================================================
+   選取文字工具
+   ========================================================= */
+function selText(){
+  var ae = document.activeElement;
+  if(ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT') &&
+     typeof ae.selectionStart === 'number' && ae.selectionEnd > ae.selectionStart){
+    return ae.value.slice(ae.selectionStart, ae.selectionEnd);
+  }
+  return window.getSelection ? window.getSelection().toString() : '';
+}
+
+/* =========================================================
+   關卡清單
+   ---------------------------------------------------------
+   想新增第 10 關？在 LEVELS 最後面加一筆即可：
+   {
+     name:'關卡名稱', ref:參考秒數,
+     scenario:()=>'情境說明', task:()=>'操作說明（可用 <mark>）',
+     speech:()=>'語音稿', hint:()=>['提示步驟1','步驟2'],
+     mount:function(ctx){ ... ctx.success('過關訊息') / ctx.mistake('溫柔提醒') ... }
+   }
+   ========================================================= */
+function pasteMount(opt){
+  return function(ctx){
+    ctx.stage.innerHTML =
+      '<div class="fieldlabel">' + opt.label + '</div>' +
+      '<textarea class="target" id="ta" rows="3" placeholder="' + opt.placeholder() + '" aria-label="' + opt.label + '"></textarea>';
+    var ta = $('#ta'), pasted = false;
+    opt.prepare && opt.prepare();
+    function ok(){
+      if(opt.check(ta.value)){ ctx.success(opt.okMsg); return true; }
+      return false;
+    }
+    ctx.on(ta, 'paste', function(){
+      pasted = true;
+      setTimeout(function(){
+        if(ok()) return;
+        if(!ta.value.trim()){
+          ctx.say('目前沒有可以貼的字。請按下面的「教我」，或請老師幫忙。', 'gentle');
+        } else {
+          ctx.mistake(opt.wrongMsg);
+        }
+      }, 40);
+    });
+    // 部分鍵盤的「剪貼簿建議」不會觸發 paste 事件，所以輸入後也檢查一次
+    ctx.on(ta, 'input', function(){ if(!pasted) ok(); });
+  };
+}
+
+var LEVELS = [
+  /* ---------- 第 1 關：長按 ---------- */
+  {
+    name:'長按', ref:25,
+    scenario:function(){ return '孩子傳來一句話。我們來練習「長按」：手指按住不放。'; },
+    task:function(){ return '請用手指<mark>按住</mark>下面這句話，<mark>不要放開</mark>，直到字變色或跳出小選單。'; },
+    speech:function(){ return '第一關，長按。請用手指，按住下面這句話，不要放開。等一下字會變色，或跳出小選單。'; },
+    hint:function(){ return state.platform === 'ios'
+      ? ['手指按在下面的字上面。','不要移開，慢慢數一、二、三。','字變成藍色，或跳出黑色小選單，就成功了。']
+      : ['手指按在下面的字上面。','不要移開，慢慢數一、二、三。','字變成藍色，上面跳出小選單，就成功了。']; },
+    mount:function(ctx){
+      ctx.stage.innerHTML = '<div class="target selectable" id="t">記得吃藥喔，今天天氣冷，多穿一件。</div>';
+      var t = $('#t'), hold = null, sx = 0, sy = 0;
+      function release(){ clearTimeout(hold); hold = null; t.classList.remove('pressing'); }
+      ctx.onClean(release);
+      // 手機：長按會自動選字（selectionchange）。電腦／滑鼠：按住不放 0.6 秒也算長按成功
+      ctx.on(t, 'pointerdown', function(e){
+        sx = e.clientX; sy = e.clientY;
+        t.classList.add('pressing');
+        clearTimeout(hold);
+        hold = setTimeout(function(){
+          hold = null;
+          ctx.success('太棒了！您按住不放，這就是「長按」！');
+        }, 600);
+      });
+      ctx.on(t, 'pointermove', function(e){
+        if(hold && (Math.abs(e.clientX - sx) > 15 || Math.abs(e.clientY - sy) > 15)) release();
+      });
+      ctx.on(document, 'pointerup', release);
+      ctx.on(document, 'pointercancel', release);
+      ctx.on(document, 'selectionchange', function(){
+        var s = window.getSelection();
+        if(!s || s.rangeCount === 0 || s.isCollapsed) return;
+        if(t.contains(s.anchorNode) && s.toString().length > 0){
+          ctx.success('太棒了！小選單出現了，這就是「長按」！');
+        }
+      });
+    }
+  },
+
+  /* ---------- 第 2 關：打字 ---------- */
+  {
+    name:'打字', ref:60, feedbackTop:true,
+    scenario:function(){ return '您平安到家了，回個訊息給孩子。我們來練習「打字」。'; },
+    task:function(){ return '請在下面的格子，打出這句話：<mark>我平安到家了</mark>'; },
+    speech:function(){ return '第二關，打字。請點一下下面的白色格子，鍵盤會跳出來。然後打出：我平安到家了。'; },
+    hint:function(){ return ['點一下下面的白色格子，鍵盤就會跳出來。','一個字一個字，慢慢打：我、平、安、到、家、了。','打錯了不要緊張，按鍵盤上有小叉叉的刪除鍵，重新打。']; },
+    mount:function(ctx){
+      var T = '我平安到家了';
+      ctx.stage.innerHTML = '<input class="target" id="inp" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="點這裡開始打字" aria-label="打字練習">';
+      var inp = $('#inp'), wrong = false, tid = null;
+      function evaluate(){
+        var v = norm(inp.value);
+        if(v === T){ ctx.success('您打得真好！孩子看到一定很放心。'); return; }
+        // 注音還沒組成字時，不算錯
+        if(/[\u3100-\u312F\u02C7\u02CA\u02CB\u02D9]/.test(inp.value)) return;
+        clearTimeout(tid);
+        tid = setTimeout(function(){
+          var cur = norm(inp.value);
+          if(cur && T.indexOf(cur) !== 0){
+            if(!wrong){ wrong = true; ctx.mistake('有一個字不一樣喔。對照上面的字，再看看。可以按刪除鍵，重新打。'); }
+          } else { wrong = false; }
+        }, 1500);
+      }
+      ctx.onClean(function(){ clearTimeout(tid); });
+      ctx.on(inp, 'input', evaluate);
+      ctx.on(inp, 'compositionend', evaluate);
+    }
+  },
+
+  /* ---------- 第 3 關：拖曳選取一段字 ---------- */
+  {
+    name:'選取一段字', ref:60,
+    scenario:function(){ return '藥袋上寫著吃藥的方法。我們來練習「選取一段字」。'; },
+    task:function(){ return '請用手指，把<mark>每日三次</mark>這四個字<b>選起來</b>，只要這四個字。'; },
+    speech:function(){ return '第三關，選取。請看藥袋上的字。我們要把，每日三次，這四個字，選起來。先按住字不放，再拖動兩邊的小圓點。'; },
+    hint:function(){ return ['先用手指按住「每日三次」附近的字，不要放開。','字會被選起來，兩邊會出現小圓點。','用手指拖動小圓點，讓選起來的範圍，剛好只有「每日三次」。']; },
+    mount:function(ctx){
+      var T = '每日三次';
+      ctx.stage.innerHTML = '<div class="target selectable" id="t">【藥袋說明】飯後半小時服用，每日三次，每次一顆。</div>';
+      var t = $('#t'), tid = null;
+      ctx.onClean(function(){ clearTimeout(tid); });
+      ctx.on(document, 'selectionchange', function(){
+        var s = window.getSelection();
+        clearTimeout(tid);
+        if(!s || s.rangeCount === 0 || s.isCollapsed) return;
+        if(!t.contains(s.anchorNode)) return;
+        if(norm(s.toString()) === T){ ctx.success('太厲害了！您剛好選到「每日三次」！'); return; }
+        // 手指停下來一陣子，選的還是不對，才溫柔提醒
+        tid = setTimeout(function(){
+          var c = window.getSelection();
+          if(!c || c.isCollapsed) return;
+          var x = norm(c.toString());
+          if(x === T) return;
+          ctx.mistake('現在選到的是「' + x.slice(0,10) + '」。沒關係，拖動兩邊的小圓點，只選「每日三次」。');
+        }, 1800);
+      });
+    }
+  },
+
+  /* ---------- 第 4 關：全選 ---------- */
+  {
+    name:'全選', ref:40,
+    scenario:function(){ return '里長傳來聚餐通知。我們來練習「全選」：一次把整段字都選起來。'; },
+    task:function(){ return '請把下面這整段通知，<mark>全部選起來</mark>。'; },
+    speech:function(){ return '第四關，全選。請按住下面的字不放，跳出小選單以後，點「全選」。'; },
+    hint:function(){
+      var s = ['用手指按住下面的字，不要放開。','放開後，會跳出一排小選單。','點小選單裡的「全選」。（如果寫的是「選取全部」，也是一樣的。）','整段字都變色，就成功了。'];
+      if(state.platform === 'ios') s.splice(2, 0, '如果沒有跳出小選單，請再點一下變色的字。');
+      return s;
+    },
+    mount:function(ctx){
+      ctx.stage.innerHTML = '<textarea class="target" id="ta" rows="6" readonly aria-label="里長的聚餐通知">' + NOTICE + '</textarea>';
+      var ta = $('#ta'), tid = null;
+      function allSelected(){
+        var v = ta.value; if(!v.length) return false;
+        if(document.activeElement === ta && ta.selectionStart === 0 && ta.selectionEnd === v.length) return true;
+        var g = window.getSelection ? window.getSelection().toString() : '';
+        return !!g && norm(g) === norm(v);
+      }
+      function check(){
+        clearTimeout(tid);
+        if(allSelected()){ ctx.success('太棒了！整段都選起來了，這就是「全選」！'); return; }
+        if(document.activeElement === ta && ta.selectionEnd > ta.selectionStart){
+          tid = setTimeout(function(){
+            if(!allSelected()) ctx.say('已經選到一部分了。請再點選單裡的「全選」，把整段都選起來。', 'gentle');
+          }, 2500);
+        }
+      }
+      ctx.onClean(function(){ clearTimeout(tid); });
+      ctx.on(document, 'selectionchange', check);
+      ctx.on(ta, 'select', check);
+      ctx.every(check, 400);
+    }
+  },
+
+  /* ---------- 第 5 關：複製 ---------- */
+  {
+    name:'複製', ref:50,
+    scenario:function(){ return '鄰居傳來一個地址，您想存起來。我們來練習「複製」。'; },
+    task:function(){ return '請把下面的地址<mark>' + w('copy') + '</mark>起來。'; },
+    speech:function(){ return '第五關，複製。先按住地址不放，點「全選」，再點「' + w('copy') + '」。'; },
+    hint:function(){ return ['按住下面的地址不放。','點小選單裡的「全選」。','再點小選單裡的「' + w('copy') + '」。（iPhone 寫「拷貝」，Android 寫「複製」。）']; },
+    mount:function(ctx){
+      ctx.stage.innerHTML = '<textarea class="target" id="ta" rows="2" readonly aria-label="鄰居傳來的地址">' + ADDRESS + '</textarea>';
+      ctx.on(document, 'copy', function(){
+        var s = selText();
+        if(norm(s) === norm(ADDRESS)){
+          state.copiedOk = true;
+          ctx.success('太棒了！已經複製起來了！下一關，我們把它貼到訊息裡。');
+        } else if(s){
+          ctx.mistake('只複製到一部分囉。請再按一次「全選」，整個地址選起來，再按「' + w('copy') + '」。');
+        } else {
+          ctx.mistake('還沒有選到字喔。請先按住地址不放，點「全選」，再點「' + w('copy') + '」。');
+        }
+      });
+    }
+  },
+
+  /* ---------- 第 6 關：貼上 ---------- */
+  {
+    name:'貼上', ref:40,
+    scenario:function(){ return '把剛剛複製的地址，傳給家人。我們來練習「貼上」。'; },
+    task:function(){ return '請長按下面的白色格子，點「<mark>貼上</mark>」。'; },
+    speech:function(){ return '第六關，貼上。請長按下面的白色格子，放開後，點「貼上」。'; },
+    hint:function(){ return state.platform === 'ios'
+      ? ['用手指按住下面的白色格子，不要放開。','放開後，點一下跳出來的「貼上」。','如果手機問您「允許貼上」，請點「允許貼上」。']
+      : ['用手指按住下面的白色格子，不要放開。','跳出小選單後，點「貼上」。','如果鍵盤上面出現剛剛複製的字，點它也可以。']; },
+    mount:pasteMount({
+      label:'傳給家人的訊息',
+      placeholder:function(){ return '長按這裡，點「' + w('paste') + '」'; },
+      prepare:function(){
+        // 保險：如果上一關被老師跳過，先悄悄把地址放進剪貼簿
+        if(!state.copiedOk){ try{ navigator.clipboard && navigator.clipboard.writeText(ADDRESS).catch(function(){}); }catch(e){} }
+      },
+      check:function(v){ return norm(v).indexOf(norm(ADDRESS)) !== -1; },
+      okMsg:'太棒了！地址貼上去了，家人馬上就能看到！',
+      wrongMsg:'貼上的好像不是地址。沒關係，按下面的「教我」聽聽看，或請老師幫忙。'
+    })
+  },
+
+  /* ---------- 第 7 關：剪下 ---------- */
+  {
+    name:'剪下', ref:50,
+    scenario:function(){ return '您把診所的電話，寫在備忘錄裡了。我們來練習「剪下」。'; },
+    task:function(){ return '請把下面這行字<mark>剪下</mark>，剪完以後格子會變空白。'; },
+    speech:function(){ return '第七關，剪下。請按住下面的字，點全選，再點剪下。剪完以後，格子會變成空白。'; },
+    hint:function(){ return ['按住下面的字不放。','點小選單裡的「全選」。','再點「剪下」。格子變空白，就成功了。']; },
+    mount:function(ctx){
+      ctx.stage.innerHTML = '<div class="fieldlabel">備忘錄</div><textarea class="target" id="ta" rows="2" aria-label="備忘錄">' + CLINIC + '</textarea>';
+      var ta = $('#ta'), cut = false;
+      ctx.on(ta, 'cut', function(){
+        cut = true;
+        // 記下實際剪下的字（不管是整行或一部分），第 8 關就貼這個
+        var picked = (typeof ta.selectionStart === 'number') ? ta.value.slice(ta.selectionStart, ta.selectionEnd) : '';
+        if(picked) state.cutText = picked;
+        setTimeout(function(){
+          if(ta.value.trim() === ''){
+            state.cutOk = true;
+            ctx.success('太棒了！剪下成功，字不見了，它已經收在手機裡。下一關，我們把它貼到別的地方。');
+          } else {
+            ctx.say('已經剪下一部分了！請再把剩下的字也剪下，讓格子變空白。', 'good');
+          }
+        }, 40);
+      });
+      ctx.on(ta, 'input', function(){
+        if(ta.value.trim() === '' && !cut){
+          ta.value = CLINIC;
+          ctx.mistake('剛剛是用刪除的。我們要練習「剪下」，已經把字放回來了，請再試一次。');
+        }
+      });
+    }
+  },
+
+  /* ---------- 第 8 關：貼上（搬移） ---------- */
+  {
+    name:'貼上（搬家）', ref:40,
+    scenario:function(){ return '把剛剛剪下的字，搬到「聯絡人備註」。我們再練習一次「貼上」。'; },
+    task:function(){ return '請長按下面的格子，點「<mark>貼上</mark>」，把剛剛剪下的字貼進來。'; },
+    speech:function(){ return '第八關，貼上。請長按下面的白色格子，點，貼上。把剛剛剪下的字，搬過來。'; },
+    hint:function(){ return state.platform === 'ios'
+      ? ['用手指按住下面的白色格子，不要放開。','放開後，點一下跳出來的「貼上」。','如果手機問您「允許貼上」，請點「允許貼上」。']
+      : ['用手指按住下面的白色格子，不要放開。','跳出小選單後，點「貼上」。','如果鍵盤上面出現剛剛剪下的字，點它也可以。']; },
+    mount:pasteMount({
+      label:'聯絡人備註',
+      placeholder:function(){ return '長按這裡，點「' + w('paste') + '」'; },
+      prepare:function(){
+        if(!state.cutOk){ state.cutText = CLINIC; try{ navigator.clipboard && navigator.clipboard.writeText(CLINIC).catch(function(){}); }catch(e){} }
+      },
+      // 以第 7 關「實際剪下」的內容為準（整行、或只剪了名稱／電話都算）
+      check:function(v){ return norm(v).indexOf(norm(state.cutText || CLINIC)) !== -1; },
+      okMsg:'太厲害了！您把剛剛剪下的字，從一個地方搬到另一個地方了！',
+      wrongMsg:'貼上的好像不是剛剛剪下的字。沒關係，按下面的「教我」聽聽看，或請老師幫忙。'
+    })
+  },
+
+  /* ---------- 第 9 關：綜合挑戰 ---------- */
+  {
+    name:'綜合挑戰', ref:100,
+    scenario:function(){ return '最後一關：綜合挑戰！診所傳來掛號電話，請傳給女兒。'; },
+    task:function(){ return '請把<mark>掛號電話</mark>，<b>' + w('copy') + '</b>起來，再<b>貼上</b>到下面「傳給女兒」的格子。'; },
+    speech:function(){ return '最後一關，綜合挑戰。請把診所的掛號電話，' + w('copy') + '起來，再貼到下面，傳給女兒。您已經學會了，加油！'; },
+    hint:function(){ return ['第一步：按住上面的電話號碼，拖動小圓點選起來。（或點「全選」，整段都選起來也可以。）','第二步：點「' + w('copy') + '」。','第三步：長按下面「傳給女兒」的格子，點「貼上」。']; },
+    mount:function(ctx){
+      var DIG = '0476543210';
+      ctx.stage.innerHTML =
+        '<div class="fieldlabel">診所傳來的訊息</div>' +
+        '<textarea class="target" id="src" rows="3" readonly aria-label="診所傳來的訊息">安心診所\n掛號電話：04-7654-3210</textarea>' +
+        '<div class="fieldlabel" style="margin-top:14px">傳給女兒的訊息</div>' +
+        '<textarea class="target" id="dst" rows="3" placeholder="長按這裡，點「' + w('paste') + '」" aria-label="傳給女兒的訊息"></textarea>';
+      var dst = $('#dst'), pasted = false;
+      function ok(){
+        if(dst.value.replace(/\D/g,'').indexOf(DIG) !== -1){
+          ctx.success('太了不起了！您自己完成了「' + w('copy') + '」和「貼上」，電話已經傳給女兒了！');
+          return true;
+        }
+        return false;
+      }
+      ctx.on(document, 'copy', function(){
+        if(selText()) ctx.say('已經' + w('copy') + '了！接著請在下面的格子，長按並點「貼上」。', 'good');
+      });
+      ctx.on(dst, 'paste', function(){
+        pasted = true;
+        setTimeout(function(){
+          if(ok()) return;
+          if(dst.value.trim()) ctx.mistake('貼上的字裡面，沒有電話號碼。再回到上面的訊息，把電話選起來，重新' + w('copy') + '一次。');
+        }, 40);
+      });
+      ctx.on(dst, 'input', function(){ if(!pasted) ok(); });
+    }
+  }
+];
+
+/* =========================================================
+   評分：70 保底 + 正確率最多 20 + 速度最多 10
+   ========================================================= */
+function computeScore(){
+  var n = LEVELS.length, eff = 0, sp = 0;
+  for(var i=0;i<n;i++){
+    var L = LEVELS[i];
+    var r = state.results[i] || { time:L.ref*2, mistakes:0, helps:3 };
+    // 每關前 2 次「打錯／求救」不扣分，第 3 次起才計入
+    eff += Math.max(0, r.mistakes + r.helps - 2);
+    // 在參考時間內拿滿分，之後慢慢減少，3 倍參考時間才歸零
+    sp += Math.min(1, Math.max(0, 1 - (r.time - L.ref) / (2 * L.ref)));
+  }
+  var acc = Math.round(20 * Math.max(0, 1 - eff / 12));
+  var spd = Math.round(10 * sp / n);
+  return { score: 70 + acc + spd, acc: acc, spd: spd, eff: eff };
+}
+function titleFor(s){
+  if(s >= 90) return { t:'智慧手機達人', e:'🏆', stars:3, c:'您操作得又快又準，真是智慧手機達人！以後傳訊息、貼地址，都難不倒您。' };
+  if(s >= 80) return { t:'穩健學習家', e:'🥇', stars:3, c:'您一步一步做得很穩，真是穩健學習家！再多練習幾次，會更順手。' };
+  return { t:'勇敢嘗試家', e:'🌟', stars:2, c:'您願意一關一關練習，這份勇氣最了不起！多做幾次，一定會越來越順。' };
+}
+
+/* =========================================================
+   畫面：首頁 / 選系統 / 關卡 / 成績
+   ========================================================= */
+function detectPlatform(){
+  var ua = navigator.userAgent || '';
+  if(/Android/i.test(ua)) return 'android';
+  if(/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return null;
+}
+var inLine = /\bLine\//i.test(navigator.userAgent || '');
+
+function cleanup(){
+  for(var i=0;i<state.cleans.length;i++){ try{ state.cleans[i](); }catch(e){} }
+  state.cleans = [];
+}
+
+function showStart(){
+  cleanup(); stopSpeak();
+  state.idx = -1; state.cur = null;
+  progressEl.hidden = true;
+  var warn = inLine
+    ? '<section class="feedback fb-gentle">⚠️ 您現在是在 LINE 裡面打開的。為了讓聲音和選單正常，請點右上角「⋯」，選「用 Safari／Chrome 開啟」。</section>'
+    : '';
+  var noVoice = hasSpeech ? '' : '<p class="small">這支手機沒有聲音導覽，請看畫面上的字。</p>';
+  screenEl.innerHTML =
+    '<section class="card center"><div class="bigemoji">📱</div><h1>手機小老師</h1>' +
+    '<div class="scenario">跟著聲音，一關一關，練習手機的小動作。</div></section>' +
+    warn +
+    '<button class="btn btn-main pop" id="btnStart">開始練習</button>' +
+    '<p class="small">請把手機音量調大一點 🔊</p>' + noVoice;
+  $('#btnStart').addEventListener('click', function(){
+    // 這裡是使用者的第一次點擊，才能啟動語音
+    showPlatform();
+  });
+  window.scrollTo(0,0);
+}
+
+function showPlatform(){
+  cleanup(); stopSpeak(); timer.stop();
+  state.idx = -1; state.cur = null;
+  progressEl.hidden = true;
+  var det = detectPlatform();
+  function cls(p){ return det === p ? 'btn btn-main' : (det ? 'btn btn-ghost' : 'btn btn-yellow'); }
+  function tag(p){ return det === p ? '<small>👈 看起來是您的手機</small>' : ''; }
+  screenEl.innerHTML =
+    '<section class="card center"><div class="scenario">請問您的手機是哪一種？</div></section>' +
+    '<button class="' + cls('ios') + '" data-p="ios">🍎 iPhone（蘋果）' + tag('ios') + '</button>' +
+    '<button class="' + cls('android') + '" data-p="android">🤖 Android（安卓）' + tag('android') + '</button>' +
+    '<p class="small">選錯也沒關係，老師可以幫您改。</p>';
+  var btns = screenEl.querySelectorAll('button[data-p]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click', function(e){
+      state.platform = e.currentTarget.getAttribute('data-p');
+      state.results = []; state.copiedOk = false; state.cutOk = false; state.cutText = '';
+      renderLevel(0);
+    });
+  }
+  speak('請問您的手機，是蘋果 iPhone，還是安卓 Android？請點一下。');
+}
+
+function showFeedback(msg, kind){
+  var fb = $('#feedback'); if(!fb) return;
+  fb.className = 'feedback pop ' + (kind === 'good' ? 'fb-good' : 'fb-gentle');
+  fb.textContent = (kind === 'good' ? '✅ ' : '💛 ') + msg;
+  fb.hidden = false;
+  try{ fb.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+}
+
+function makeCtx(){
+  var ctx = {
+    stage: $('#stage'),
+    on: function(t, ev, fn, o){
+      t.addEventListener(ev, fn, o);
+      state.cleans.push(function(){ t.removeEventListener(ev, fn, o); });
+    },
+    every: function(fn, ms){ var id = setInterval(fn, ms); state.cleans.push(function(){ clearInterval(id); }); },
+    onClean: function(fn){ state.cleans.push(fn); },
+    say: function(msg, kind){ if(state.cur.done) return; showFeedback(msg, kind); speak(msg); },
+    mistake: function(msg){ if(state.cur.done) return; state.cur.mistakes++; showFeedback(msg, 'gentle'); speak(msg); },
+    success: function(msg){ finishLevel(msg); }
+  };
+  return ctx;
+}
+
+function renderLevel(i){
+  cleanup();
+  state.idx = i;
+  var L = LEVELS[i];
+  state.cur = { mistakes:0, helps:0, done:false, replay: !!state.results[i] };
+  progressEl.hidden = false;
+  progressEl.textContent = '第 ' + (i+1) + ' / ' + LEVELS.length + ' 關';
+
+  var fbHtml = '<div id="feedback" class="feedback" hidden role="status" aria-live="polite"></div>';
+  screenEl.innerHTML =
+    '<section class="card"><div class="step">第 ' + (i+1) + ' 關：' + L.name + '</div>' +
+    '<div class="scenario">' + L.scenario() + '</div></section>' +
+    '<section class="bubble" id="task">' + L.task() + '</section>' +
+    (L.feedbackTop ? fbHtml : '') +
+    '<div id="stage"></div>' +
+    (L.feedbackTop ? '' : fbHtml) +
+    '<div id="hint" class="hintbox" hidden></div>' +
+    '<div id="actions"><div class="row">' +
+      '<button class="btn btn-yellow" id="btnReplay">🔊 再聽一次</button>' +
+      '<button class="btn btn-ghost" id="btnHelp">🙋 教我</button>' +
+    '</div></div>' +
+    '<div class="nav"><button class="btn" id="navPrev">◀ 上一關</button><button class="btn" id="navNext">下一關 ▶</button></div>';
+  $('#navPrev').addEventListener('click', function(){ if(state.idx > 0) renderLevel(state.idx - 1); else showPlatform(); });
+  $('#navNext').addEventListener('click', function(){
+    if(!state.results[state.idx]) return;
+    if(state.idx >= LEVELS.length - 1) showResult(); else renderLevel(state.idx + 1);
+  });
+  updateNav();
+
+  var ctx = makeCtx();
+  $('#btnReplay').addEventListener('click', function(){ speak(L.speech()); });
+  $('#btnHelp').addEventListener('click', function(){
+    if(state.cur.done) return;
+    state.cur.helps++;
+    var steps = L.hint();
+    var box = $('#hint');
+    box.innerHTML = '<b>一步一步來：</b><ol><li>' + steps.join('</li><li>') + '</li></ol>';
+    box.hidden = false;
+    speak('一步一步來。' + steps.map(function(s, k){ return '第' + (k+1) + '，' + s; }).join('。'));
+    try{ box.scrollIntoView({ behavior:'smooth', block:'nearest' }); }catch(e){}
+  });
+
+  L.mount(ctx);
+  speak(L.speech());
+  timer.start();
+  window.scrollTo(0,0);
+}
+
+// 上一關：第 1 關以外都可以；下一關：這一關已經完成過才能按（不能直接跳過）
+function updateNav(){
+  var pv = $('#navPrev'), nx = $('#navNext');
+  if(pv){ pv.disabled = false; pv.textContent = state.idx > 0 ? '◀ 上一關' : '◀ 選手機'; }
+  if(nx) nx.disabled = !state.results[state.idx];
+}
+
+function finishLevel(msg){
+  var c = state.cur;
+  if(!c || c.done) return;
+  c.done = true;
+  var t = timer.stop();
+  if(!c.replay) state.results[state.idx] = { time:t, mistakes:c.mistakes, helps:c.helps };
+  cleanup();
+  updateNav();
+
+  var ae = document.activeElement;
+  if(ae && (ae.tagName === 'INPUT' || (ae.tagName === 'TEXTAREA' && !ae.readOnly)) && ae.blur) ae.blur();
+
+  showFeedback(msg, 'good');
+  var hint = $('#hint'); if(hint) hint.hidden = true;
+  var last = (state.idx === LEVELS.length - 1);
+  $('#actions').innerHTML = '<button class="btn btn-main pop" id="btnNext">' + (last ? '看我的成績 ▶' : '下一關 ▶') + '</button>';
+  $('#btnNext').addEventListener('click', function(){
+    if(last) showResult(); else renderLevel(state.idx + 1);
+  });
+  speak(msg + ' 請按下面的大按鈕。');
+  setTimeout(function(){
+    var b = $('#btnNext'); if(b){ try{ b.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){} }
+  }, 250);
+}
+
+function showResult(){
+  cleanup();
+  state.idx = LEVELS.length; state.cur = null;
+  progressEl.hidden = true;
+  var r = computeScore(), ti = titleFor(r.score);
+  var stars = ''; for(var i=0;i<ti.stars;i++) stars += '⭐';
+  screenEl.innerHTML =
+    '<section class="card center"><div class="step">全部完成了！</div>' +
+    '<div class="bigemoji pop">' + ti.e + '</div>' +
+    '<div class="score pop">' + r.score + '<span> 分</span></div></section>' +
+    '<div class="badge pop">' + ti.t + '</div>' +
+    '<div class="stars">' + stars + '</div>' +
+    '<section class="bubble">' + ti.c + '</section>' +
+    '<button class="btn btn-ghost" id="btnAgain">🔁 再練習一次</button>' +
+    '<button class="btn btn-ghost" id="btnBackLast">◀ 回上一關</button>';
+  $('#btnBackLast').addEventListener('click', function(){ renderLevel(LEVELS.length - 1); });
+  $('#btnAgain').addEventListener('click', function(){
+    state.results = []; state.copiedOk = false; state.cutOk = false; state.cutText = '';
+    renderLevel(0);
+  });
+  speak('全部完成了！您今天得到 ' + r.score + ' 分，稱號是，' + ti.t + '。' + ti.c);
+  window.scrollTo(0,0);
+}
+
+/* =========================================================
+   其他防誤觸：非目標區域不跳出長按選單
+   ========================================================= */
+document.addEventListener('contextmenu', function(e){
+  if(!e.target.closest || !e.target.closest('.selectable, textarea, input')) e.preventDefault();
+});
+
+/* =========================================================
+   老師面板：連點標題 5 次
+   ========================================================= */
+var taps = [];
+$('#brand').addEventListener('click', function(){
+  var n = Date.now();
+  taps = taps.filter(function(t){ return n - t < 3000; });
+  taps.push(n);
+  if(taps.length >= 5){ taps = []; openTeacher(); }
+});
+function teacherInfo(){
+  var lines = ['系統：' + (state.platform || '尚未選擇') + '　關卡：' + (state.idx + 1) + '/' + LEVELS.length];
+  for(var i=0;i<LEVELS.length;i++){
+    var r = state.results[i];
+    lines.push((i+1) + '. ' + LEVELS[i].name + '　' + (r ? Math.round(r.time) + '秒　打錯/誤按 ' + r.mistakes + '　求救 ' + r.helps : '—'));
+  }
+  if(state.results.length){ var s = computeScore(); lines.push('目前預估：' + s.score + ' 分（正確率+' + s.acc + '　速度+' + s.spd + '）'); }
+  return lines.join('\n');
+}
+function openTeacher(){
+  timer.pause();
+  $('#tInfo').textContent = teacherInfo();
+  $('#tVoice').textContent = state.voiceOn ? '🔊 聲音：開' : '🔇 聲音：關';
+  $('#teacher').hidden = false;
+}
+function closeTeacher(){
+  $('#teacher').hidden = true;
+  if(levelActive()) timer.resume();
+}
+$('#tClose').addEventListener('click', closeTeacher);
+$('#tReplay').addEventListener('click', function(){ speak(lastSpoken); });
+$('#tVoice').addEventListener('click', function(){
+  state.voiceOn = !state.voiceOn;
+  if(!state.voiceOn) stopSpeak();
+  $('#tVoice').textContent = state.voiceOn ? '🔊 聲音：開' : '🔇 聲音：關';
+});
+$('#tPrev').addEventListener('click', function(){
+  if(state.idx > 0){ closeTeacher(); renderLevel(Math.min(state.idx, LEVELS.length) - 1); }
+});
+$('#tSkip').addEventListener('click', function(){
+  if(state.idx < 0 || state.idx >= LEVELS.length) return;
+  var L = LEVELS[state.idx];
+  if(state.cur && !state.cur.done){
+    timer.stop();
+    // 跳過的關卡：視為用了提示、時間偏慢，避免影響整體公平性
+    state.results[state.idx] = { time:L.ref * 2, mistakes:0, helps:3 };
+  }
+  cleanup();
+  closeTeacher();
+  if(state.idx >= LEVELS.length - 1) showResult(); else renderLevel(state.idx + 1);
+});
+$('#tPlat').addEventListener('click', function(){
+  state.platform = (state.platform === 'ios') ? 'android' : 'ios';
+  $('#tInfo').textContent = teacherInfo();
+  if(state.idx >= 0 && state.idx < LEVELS.length){ closeTeacher(); renderLevel(state.idx); }
+});
+$('#tHome').addEventListener('click', function(){ closeTeacher(); showStart(); });
+
+/* ===== 開始 ===== */
+showStart();
+
+})();
+</script>
+</body>
+</html>
